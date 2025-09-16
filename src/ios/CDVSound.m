@@ -333,6 +333,19 @@ BOOL keepAvAudioSessionAlwaysActive = NO;
                 avPlayer.automaticallyWaitsToMinimizeStalling = NO;
             }
         }
+    	//CB-6880 impl.: START MODIFICATION immediately prepare media on creation
+    	else {
+        
+		    audioFile = [self audioFileForResource:resourcePath withId:mediaId doValidation:YES forRecording:NO];//<- doValidation:YES
+		    BOOL bError = NO;
+		    if (audioFile != nil && audioFile.player == nil) {
+		        bError = [self prepareToPlay:audioFile withId:mediaId];
+		        if (bError) {
+		            audioFile.player = nil;
+		        }
+		    }
+		}
+        //CB-6880 impl.: END MODIFICATION
 
         self.currMediaId = mediaId;
 
@@ -561,6 +574,14 @@ BOOL keepAvAudioSessionAlwaysActive = NO;
         if (avPlayer == nil)
             bError = ![audioFile.player prepareToPlay];
     }
+    
+    //CB-6880 impl.: START MODIFICATION use MEDIA_LOADING (send MEDIA_STARTING status event in the sense of "media ready")
+    if(!bError){
+        NSString* jsString = [NSString stringWithFormat:@"%@(\"%@\",%d,%d);", @"cordova.require('cordova-plugin-media.Media').onStatus", mediaId, MEDIA_STATE, MEDIA_STARTING];
+        [self.commandDelegate evalJs:jsString];
+    }
+    //CB-6880 impl.: END MODIFICATION
+
     return bError;
 }
 

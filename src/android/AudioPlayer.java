@@ -497,6 +497,16 @@ public class AudioPlayer implements OnCompletionListener, OnPreparedListener, On
         this.player.setOnCompletionListener(this);
         // seek to any location received while not prepared
         this.seekToPlaying(this.seekOnPrepared);
+        
+        //CB-6880 impl.: START MODIFICATION use MEDIA_LOADING (moved from below: use MEDIA_STARTING in sense of "media ready" -> duration already set when state-change is propagated)
+        // Save off duration
+        this.duration = getDurationInSeconds();
+        // Send status notification to JavaScript
+        sendStatusChange(MEDIA_DURATION, null, this.duration, null);
+        
+        this.setState(STATE.MEDIA_STARTING);//CB-6880 impl.: MODIFICATION use MEDIA_LOADING (now set to MEDIA_STARTING in the sense of "media ready")
+        //CB-6880 impl.: END MODIFICATION use MEDIA_LOADING
+
         // apply any playback rate received while not prepared
         if (setRateOnPrepared >= 0)
             this.player.setPlaybackParams (this.player.getPlaybackParams().setSpeed(setRateOnPrepared));
@@ -505,16 +515,19 @@ public class AudioPlayer implements OnCompletionListener, OnPreparedListener, On
             this.player.start();
             this.setState(STATE.MEDIA_RUNNING);
             this.seekOnPrepared = 0; //reset only when played
-        } else {
-            this.setState(STATE.MEDIA_STARTING);
         }
-        // Save off duration
-        this.duration = getDurationInSeconds();
+        //CB-6880 impl.: MODIFICATION use MEDIA_LOADING (moved up: send this state-update for auto-play too!)
+        // else {
+        //     this.setState(STATE.MEDIA_STARTING);
+        // }
+        // // Save off duration
+        // this.duration = getDurationInSeconds();//CB-6880 impl.: MODIFICATION use MEDIA_LOADING (moved above: use MEDIA_STARTING in sense of "media ready" -> duration already set when state-change is propagated)
+        
         // reset prepare only flag
         this.prepareOnly = true;
 
-        // Send status notification to JavaScript
-        sendStatusChange(MEDIA_DURATION, null, this.duration, null);
+        // // Send status notification to JavaScript
+        // sendStatusChange(MEDIA_DURATION, null, this.duration, null);//CB-6880 impl.: MODIFICATION use MEDIA_LOADING (moved above: use MEDIA_STARTING in sense of "media ready" -> duration already sent when state-change is propagated)
     }
 
     /**
@@ -636,7 +649,7 @@ public class AudioPlayer implements OnCompletionListener, OnPreparedListener, On
                 case MEDIA_LOADING:
                     //cordova js is not aware of MEDIA_LOADING, so we send MEDIA_STARTING instead
                     LOG.d(LOG_TAG, "AudioPlayer Loading: startPlaying() called during media preparation: " + STATE.MEDIA_STARTING.ordinal());
-                    this.prepareOnly = false;
+                    // this.prepareOnly = false;//CB-6880 impl.: MODIFICATION use MEDIA_LOADING (disable: do not produce side-effects...)
                     return false;
                 case MEDIA_STARTING:
                 case MEDIA_RUNNING:
@@ -696,7 +709,10 @@ public class AudioPlayer implements OnCompletionListener, OnPreparedListener, On
             this.player.setAudioStreamType(AudioManager.STREAM_MUSIC);
             //if it's a streaming file, play mode is implied
             this.setMode(MODE.PLAY);
-            this.setState(STATE.MEDIA_STARTING);
+            
+            // this.setState(STATE.MEDIA_STARTING);//CB-6880 impl.: MODIFICATION use MEDIA_LOADING (send MEDIA_STARTING when prepared -> see onPrepared)
+            this.state = STATE.MEDIA_LOADING;//CB-6880 impl.: MODIFICATION use MEDIA_LOADING (do not send state-change: JS does not know state LOADING / not part of the API spec.)
+            
             this.player.setOnPreparedListener(this);
             this.player.prepareAsync();
         }
@@ -717,7 +733,9 @@ public class AudioPlayer implements OnCompletionListener, OnPreparedListener, On
                     this.player.setDataSource(createAudioFilePath(file));
                 }
             }
-                this.setState(STATE.MEDIA_STARTING);
+                this.setState(STATE.MEDIA_STARTING);//CB-6880 impl.: MODIFICATION use MEDIA_LOADING (send MEDIA_STARTING when prepared -> see onPrepared)
+                this.state = STATE.MEDIA_LOADING;//CB-6880 impl.: MODIFICATION use MEDIA_LOADING (do not send state-change: JS does not know state LOADING / not part of the API spec.)
+                
                 this.player.setOnPreparedListener(this);
                 this.player.prepare();
 
